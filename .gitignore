@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Capacitor-generated iOS files (recreated by `npm run sync`)
+mobile/ios/App/App/public
+mobile/ios/App/App/capacitor.config.json
+mobile/ios/App/App/config.xml
+
+# Xcode
+DerivedData/
+xcuserdata/
+build/
+*.ipa
+*.xcarchive
+
+# macOS
+.DS_Store
