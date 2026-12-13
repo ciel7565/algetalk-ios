@@ -1,6 +1,10 @@
 name: Sync iOS public bundle
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
   workflow_dispatch:
 
 permissions:
