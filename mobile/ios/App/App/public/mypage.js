@@ -44,12 +44,12 @@
       '<button class="btn btn--xs btn--secondary" data-act="sn-nick">이름 바꾸기</button></div>' +
 
       /* 로그인 */
-      sec('로그인', st.admin
+      (window.AT_ADMIN_LOGIN !== true && !st.admin ? '' : sec('로그인', st.admin
         ? row('shield', '관리자 모드 로그인 중', '모든 기능 무제한 무료 (테스트용)', '<span class="pill pill--accent">관리자</span>') +
           row('shield', '관리자 페이지', '관리자 전용 기능', chev, ' data-go="adminpage"') +
-          row('lock', '비밀번호 변경', '', chev, ' data-act="admin-change"') +
+          row('lock', '비밀번호 변경', '서버 관리자 웹에서 바꿔요', chev, ' data-act="admin-change"') +
           row('user', '로그아웃', '', chev, ' data-act="admin-logout"')
-        : row('user', '로그인', '아이디로 로그인 · 지금은 로그인 없이도 전 기능 무료', chev, ' data-act="login-id"')) +
+        : row('user', '관리자 로그인', '테스트 빌드 전용 · 서버 관리자 계정으로 로그인', chev, ' data-act="login-id"'))) +
 
       sec('본인인증', row('shield', '본인인증 상태', '본인인증 연동 준비 중 · 인증 후 실명은 가려서 표시돼요 (예: 전*웅)', '<span class="row-val">준비 중</span>', ' data-act="verify"') +
         row('user', '광장 표시 이름', esc(window.ATMaskName ? window.ATMaskName(nick || st.user.name || '주인님') : (nick || '주인님')) + ' 로 표시돼요', '')) +
@@ -128,7 +128,7 @@
         row('download', '데이터 백업 (복사)', '현재 상태를 클립보드에 복사해요', chev, ' data-act="admin-backup"') +
         row('trash', '모든 데이터 초기화', '녹음·소원·기록을 지워요 (확인 후 실행)', chev, ' data-act="reset"')) +
       sec('계정',
-        row('lock', '비밀번호 변경', '출시 전 반드시 바꿔 주세요', chev, ' data-act="admin-change"') +
+        row('lock', '비밀번호 변경', '서버 관리자 웹에서 바꿔요', chev, ' data-act="admin-change"') +
         row('user', '로그아웃', '', chev, ' data-act="admin-logout"')) +
       '<p class="cap" style="text-align:center">관리자 페이지는 관리자 로그인 상태에서만 열려요.</p>' +
       '<div style="height:8px"></div></main>' + tabbar(st.route) + '</div>';
