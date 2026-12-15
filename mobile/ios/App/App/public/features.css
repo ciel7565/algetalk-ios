@@ -78,15 +78,15 @@
 .tal-guard img{width:100%;border-radius:8px;box-shadow:0 8px 22px rgba(59,34,16,.25)}
 
 /* 태우는 화면 (2D 모션그래픽) — 끝날 때까지 다른 조작·다시 그리기를 막는다(.ov-hold) */
-.burn-ov{position:absolute;inset:0;z-index:40;background:radial-gradient(120% 80% at 50% 100%,#3A1608 0%,#170B10 45%,#07050F 100%);color:#F8EBD2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px 20px calc(28px + env(safe-area-inset-bottom,0px));text-align:center;animation:atFade .35s ease-out both;overflow:hidden}
-.burn-stage{position:relative;width:min(64vw,260px);flex:none}
+.burn-ov{position:absolute;inset:0;z-index:40;background:radial-gradient(120% 80% at 50% 100%,#3A1608 0%,#170B10 45%,#07050F 100%);color:#F8EBD2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:calc(20px + env(safe-area-inset-top,0px)) 20px calc(36px + env(safe-area-inset-bottom,0px));box-sizing:border-box;text-align:center;animation:atFade .35s ease-out both;overflow:hidden}
+.burn-stage{position:relative;width:min(64vw,260px);flex:0 1 auto;min-height:0;max-height:46dvh}
 .burn-stage canvas{display:block;width:100%;height:auto}
 .burn-stage .fx{position:absolute;left:-60%;top:-45%;width:220%;height:170%;pointer-events:none}
-.burn-msg{min-height:72px;display:flex;flex-direction:column;gap:6px;align-items:center;opacity:0;transform:translateY(8px);transition:opacity .8s ease,transform .8s ease}
+.burn-msg{flex:none;position:relative;z-index:2;min-height:64px;display:flex;flex-direction:column;gap:6px;align-items:center;opacity:0;transform:translateY(8px);transition:opacity .8s ease,transform .8s ease}
 .burn-msg.is-on{opacity:1;transform:none}
 .burn-msg .h2{color:#FFE9B8}
 .burn-msg .cap{color:#C9B79A}
-.burn-ov .btn{max-width:260px;opacity:0;pointer-events:none;transition:opacity .5s ease}
+.burn-ov .btn{flex:none;width:min(82vw,360px);max-width:360px;margin-bottom:calc(10px + env(safe-area-inset-bottom,0px));opacity:0;pointer-events:none;transition:opacity .5s ease}
 .burn-ov .btn.is-on{opacity:1;pointer-events:auto}
 
 /* ---------- 한글이름 작명 ---------- */
@@ -128,13 +128,16 @@
 .pg-tile.is-sel>i{box-shadow:0 0 0 3px #fff,inset 0 -3px 0 rgba(0,0,0,.18);transform:scale(1.06)}
 .pg-tile.is-pop{opacity:0}
 .pg-tile.is-pop>i{transform:scale(.2);transition:transform .16s ease}
-.pg-tile.is-hint>i{animation:pgHint .7s ease-in-out infinite}
+.pg-tile.is-hint{z-index:3}
+.pg-tile.is-hint>i{animation:pgHint .55s ease-in-out infinite;box-shadow:0 0 0 3px #FFD700,0 0 18px 6px rgba(255,215,0,.95),inset 0 0 0 2px #fff}
+.pg-hint-label{position:absolute;z-index:4;transform:translate(-50%,-190%);background:#FFD700;color:#5B3A00;font-size:13px;font-weight:800;padding:3px 10px;border-radius:999px;pointer-events:none;box-shadow:0 4px 14px rgba(255,190,0,.55);animation:pgHintLabel .55s ease-in-out infinite;white-space:nowrap}
+@keyframes pgHintLabel{0%,100%{transform:translate(-50%,-190%) scale(1)}50%{transform:translate(-50%,-215%) scale(1.12)}}
 .pg-tile.sp-row>i::after,.pg-tile.sp-col>i::after,.pg-tile.sp-bomb>i::after{content:"";position:absolute;inset:3px;border-radius:28%;pointer-events:none}
 .pg-tile.sp-row>i::after{background:linear-gradient(to bottom,transparent 38%,rgba(255,255,255,.85) 38%,rgba(255,255,255,.85) 62%,transparent 62%);mix-blend-mode:soft-light}
 .pg-tile.sp-col>i::after{background:linear-gradient(to right,transparent 38%,rgba(255,255,255,.85) 38%,rgba(255,255,255,.85) 62%,transparent 62%);mix-blend-mode:soft-light}
 .pg-tile.sp-bomb>i{background:conic-gradient(from 0deg,#F2B33D,#EE5A7B,#8E6BFF,#3DA9F2,#37B26C,#F2B33D);animation:pgSpin 2.4s linear infinite}
 .pg-tile.sp-bomb svg{animation:pgSpin 2.4s linear infinite reverse}
-@keyframes pgHint{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
+@keyframes pgHint{0%,100%{transform:scale(1) rotate(-2deg)}50%{transform:scale(1.18) rotate(2deg)}}
 @keyframes pgSpin{to{transform:rotate(360deg)}}
 .pg-float{position:absolute;z-index:3;font-size:18px;font-weight:800;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.5);pointer-events:none;animation:pgFloat .8s ease-out both;transform:translate(-50%,-50%)}
 @keyframes pgFloat{0%{opacity:0;margin-top:6px}20%{opacity:1}100%{opacity:0;margin-top:-34px}}
@@ -171,7 +174,7 @@
 .count{font-size:12px;color:var(--ink-3);text-align:right;font-variant-numeric:tabular-nums}
 
 @media (prefers-reduced-motion:reduce){
-  .tal-cell.is-today,.tal-paper--pray,.pg-tile.is-hint>i,.pg-tile.sp-bomb>i,.pg-tile.sp-bomb svg,.burn-ov{animation:none!important}
+  .tal-cell.is-today,.tal-paper--pray,.pg-tile.is-hint>i,.pg-hint-label,.pg-tile.sp-bomb>i,.pg-tile.sp-bomb svg,.burn-ov{animation:none!important}
   .pg-tile{transition:none}
 }
 
