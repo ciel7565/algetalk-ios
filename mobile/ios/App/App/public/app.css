@@ -54,7 +54,7 @@ svg{display:block}
 .content--center{align-items:center;text-align:center}
 .content--cosmos{background:radial-gradient(120% 70% at 50% 0%,var(--cosmos-3) 0%,var(--cosmos) 60%);color:var(--cosmos-ink)}
 .spacer{flex:1}
-.tabbar{flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--surface);border-top:1px solid var(--line);padding:8px 8px calc(10px + env(safe-area-inset-bottom,0px))}
+.tabbar{flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--surface);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));margin-top:auto}
 .tab{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 4px;font-size:11px;font-weight:500;color:var(--ink-3);border-radius:12px;min-height:50px;justify-content:center}
 .tab .ic{width:24px;height:24px}
 .tab.is-active{color:var(--accent);font-weight:600}
@@ -99,7 +99,7 @@ svg{display:block}
 .btn[disabled]{opacity:.5;cursor:default}
 .btn-row{display:flex;gap:10px}
 .btn-row .btn{flex:1}
-.cta{padding:12px 20px calc(14px + env(safe-area-inset-bottom,0px));background:linear-gradient(to top,var(--bg) 70%,rgba(246,245,251,0));display:flex;flex-direction:column;gap:8px;flex:none}
+.cta{padding:12px 20px calc(10px + env(safe-area-inset-bottom,0px));background:linear-gradient(to top,var(--bg) 70%,rgba(246,245,251,0));display:flex;flex-direction:column;gap:8px;flex:none}
 .screen--static .cta{background:var(--bg)}
 
 /* ---------- 카드 / 리스트 ---------- */
@@ -513,3 +513,48 @@ svg{display:block}
 .btn--danger{border:1px solid var(--red-ink);border-radius:999px;padding:0 10px;font-weight:600}
 .btn--danger:active{background:var(--red-soft)}
 .appbar .btn--xs{height:30px;font-size:12px}
+
+/* ---------- v0.14.3 전체화면·태블릿·가로 화면 맞춤 ---------- */
+.screen{min-height:0;height:100%}
+.content{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+@media (min-width:700px){
+  .appbar,.content,.cta,.subnav{width:100%;max-width:780px;margin-left:auto;margin-right:auto}
+  .tabbar{padding-left:max(8px,calc((100% - 780px)/2));padding-right:max(8px,calc((100% - 780px)/2))}
+  .gold-grid{grid-template-columns:repeat(3,1fr)}
+  .tools{grid-template-columns:repeat(4,1fr)}
+  .genie-wrap .genie{width:210px}
+}
+@media (min-width:1024px){
+  .appbar,.content,.cta,.subnav{max-width:920px}
+  .tabbar{padding-left:max(8px,calc((100% - 920px)/2));padding-right:max(8px,calc((100% - 920px)/2))}
+  .gold-grid{grid-template-columns:repeat(4,1fr)}
+}
+@media (max-height:500px) and (orientation:landscape){
+  .appbar{padding-top:8px;min-height:48px}
+  .genie-wrap .genie{width:96px}
+  .content{gap:10px;padding-bottom:14px}
+  .tab{min-height:42px;padding:3px 4px}
+}
+
+/* ---------- v0.14.5 앱 전반 모션그래픽 강화 ---------- */
+.screen.enter-fwd .content>*,.screen.enter-back .content>*,.screen.enter-tab .content>*{animation:atRise .5s cubic-bezier(.2,1.25,.35,1) both}
+.screen.enter-fwd .content>*:nth-child(2),.screen.enter-back .content>*:nth-child(2),.screen.enter-tab .content>*:nth-child(2){animation-delay:.05s}
+.screen.enter-fwd .content>*:nth-child(3),.screen.enter-back .content>*:nth-child(3),.screen.enter-tab .content>*:nth-child(3){animation-delay:.1s}
+.screen.enter-fwd .content>*:nth-child(4),.screen.enter-back .content>*:nth-child(4),.screen.enter-tab .content>*:nth-child(4){animation-delay:.15s}
+.screen.enter-fwd .content>*:nth-child(5),.screen.enter-back .content>*:nth-child(5),.screen.enter-tab .content>*:nth-child(5){animation-delay:.2s}
+.screen.enter-fwd .content>*:nth-child(n+6),.screen.enter-back .content>*:nth-child(n+6),.screen.enter-tab .content>*:nth-child(n+6){animation-delay:.25s}
+@keyframes atRise{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}
+.tab.is-active .ic{animation:atTabPop .45s cubic-bezier(.2,1.8,.4,1) both}
+@keyframes atTabPop{0%{transform:scale(.6) translateY(4px)}60%{transform:scale(1.28) translateY(-3px)}100%{transform:scale(1.08)}}
+.btn--primary,.btn--gold{position:relative;overflow:hidden}
+.btn--primary::after,.btn--gold::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.45) 50%,transparent 65%);transform:translateX(-120%);animation:atShine 3.2s ease-in-out infinite;pointer-events:none}
+@keyframes atShine{0%,55%{transform:translateX(-120%)}85%,100%{transform:translateX(120%)}}
+.bubble{animation:atBubble .5s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes atBubble{from{opacity:0;transform:scale(.85) translateY(8px)}to{opacity:1;transform:none}}
+.card--tap:active,.tool:active,.firststep:active{transform:scale(.975)}
+.pill--accent{animation:atPillGlow 1.6s ease-in-out infinite alternate}
+@keyframes atPillGlow{from{box-shadow:0 0 0 0 rgba(91,63,224,.0)}to{box-shadow:0 0 14px 2px rgba(91,63,224,.45)}}
+@media (prefers-reduced-motion:reduce){
+  .screen.enter-fwd .content>*,.screen.enter-back .content>*,.screen.enter-tab .content>*,.tab.is-active .ic,.bubble{animation:none!important}
+  .btn--primary::after,.btn--gold::after,.pill--accent{animation:none!important}
+}

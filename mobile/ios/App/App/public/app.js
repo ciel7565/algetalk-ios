@@ -8,6 +8,7 @@
   /* 실제 오디오 엔진(engine.js). 미지원 환경이면 prototype.html은 시뮬레이션, 앱 모드(AT_APP)는 안내만 한다 */
   const EN = window.ATEngine && window.ATEngine.supported() ? window.ATEngine : null;
   const APP = !!window.AT_APP;
+  if (EN && st.settings && st.settings.muted) EN.setOutputMode('silent');   // 저장된 '소리 없이' 설정 복원
   /* 기능 모듈(부적·작명·알지팡·광장)이 끼워 넣은 화면 동작 — 연결점 설명은 screens.js "기능 모듈 연결점" */
   const X = window.ATX || { acts: {}, after: {}, leave: {}, cart: {}, pay: {}, hold: [], back: [], home: [] };
   const held = () => X.hold.some(f => { try { return !!f(st); } catch (e) { return false; } });
@@ -350,8 +351,65 @@
     go('home'); st.history = []; toast('우주로 보냈어요 · 지금부터 8초마다 전달돼요', 'sparkle'); cheerBurst(2200);
   }
 
+  /* ---------- 관리자 로그인 (테스트용, 일반 사용자 가짜 로그인과 분리) ----------
+     아이디 admin · 초기 비밀번호 admin1234. 변경한 비밀번호는 해시(SHA-256+솔트)로만 기기에 저장한다.
+     관리자 모드에서는 모든 기능을 무제한 무료로 쓴다 (프리미엄 게이트 해제). */
+  const ADMIN_KEY = 'algetalk-admin-v1';
+  async function adminHash(pw, salt) {
+    const data = new TextEncoder().encode(salt + ':' + pw);
+    if (window.crypto && crypto.subtle) {
+      const buf = await crypto.subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    let h = 5381; const s = salt + ':' + pw;
+    for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+    return 'fnv' + h.toString(16);
+  }
+  function adminStored() { try { return JSON.parse(localStorage.getItem(ADMIN_KEY) || 'null'); } catch (e) { return null; } }
+  async function adminVerify(pw) {
+    const rec = adminStored();
+    if (!rec || !rec.hash) return pw === 'admin1234';
+    return (await adminHash(pw, rec.salt || '')) === rec.hash;
+  }
+  function adminSheet(mode) {
+    const bd = document.createElement('div'); bd.className = 'sheet-backdrop';
+    const isChange = mode === 'change';
+    bd.innerHTML = '<div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>' +
+      '<h2 class="h2">' + (isChange ? '관리자 비밀번호 변경' : '관리자 로그인') + '</h2>' +
+      '<p class="cap" style="margin:0">' + (isChange ? '현재 비밀번호를 확인한 뒤 새 비밀번호로 바꿔요. 새 비밀번호는 해시로만 이 기기에 저장돼요.' : '관리자 전용 입구예요. 로그인하면 모든 기능을 무제한 무료로 쓸 수 있어요 (테스트용).') + '</p>' +
+      (isChange ? '' : '<div class="field"><label>아이디</label><input class="input" id="admId" autocomplete="username" placeholder="admin"></div>') +
+      '<div class="field"><label>' + (isChange ? '현재 비밀번호' : '비밀번호') + '</label><input class="input" id="admPw" type="password" autocomplete="current-password"></div>' +
+      (isChange ? '<div class="field"><label>새 비밀번호 (4자 이상)</label><input class="input" id="admPw2" type="password" autocomplete="new-password"></div>' : '') +
+      '<button class="btn btn--primary" id="admOk">' + (isChange ? '비밀번호 변경' : '관리자 로그인') + '</button>' +
+      '<button class="btn btn--ghost" data-sheet="cancel">취소</button></div>';
+    bd.addEventListener('click', async e => {
+      if (e.target === bd || e.target.closest('[data-sheet]')) { bd.remove(); return; }
+      if (e.target.closest('#admOk')) {
+        const pw = bd.querySelector('#admPw').value;
+        if (isChange) {
+          const pw2 = bd.querySelector('#admPw2').value;
+          if (!(await adminVerify(pw))) { toast('현재 비밀번호가 맞지 않아요', 'info'); return; }
+          if (pw2.length < 4) { toast('새 비밀번호는 4자 이상으로 정해 주세요', 'info'); return; }
+          const salt = Math.random().toString(36).slice(2, 10);
+          try { localStorage.setItem(ADMIN_KEY, JSON.stringify({ salt: salt, hash: await adminHash(pw2, salt) })); } catch (err) { }
+          bd.remove(); toast('관리자 비밀번호를 바꿨어요', 'check'); return;
+        }
+        const id = bd.querySelector('#admId').value.trim();
+        if (id !== 'admin' || !(await adminVerify(pw))) { toast('아이디 또는 비밀번호가 맞지 않아요', 'info'); return; }
+        st.admin = true; st.user.premium = true; save(); bd.remove(); render();
+        toast('관리자 모드로 로그인했어요 · 모든 기능 무제한 무료', 'shield');
+      }
+    });
+    phone.appendChild(bd);
+    const first = bd.querySelector(isChange ? '#admPw' : '#admId'); if (first) first.focus();
+  }
+  if (st.admin) st.user.premium = true;   // 관리자 모드 유지 (앱 재시작 시에도)
+
   const acts = {
     back, noop: () => toast('이 동작은 실제 앱에서 이어져요', 'info'),
+    'admin-login': () => adminSheet('login'),
+    'admin-change': () => adminSheet('change'),
+    'admin-logout': () => { st.admin = false; st.user.premium = false; save(); render(); toast('관리자 모드에서 로그아웃했어요', 'user'); },
     login: () => toast('로그인 기능은 준비 중입니다 · 지금은 로그인 없이 모든 기능을 무료로 쓸 수 있어요', 'info'),
     'guest-start': () => { st.onboarded = true; toast('환영해요, 주인님', 'sparkle'); go('reminder'); },
     verify: () => toast('본인인증 기능은 준비 중입니다 · 인증 없이도 모든 기능을 무료로 쓸 수 있어요', 'info'),
@@ -396,7 +454,7 @@
       toast(next === 'silent' ? '소리 없이 전달만 해요 · 기기 볼륨과 무관' : '앱 볼륨으로 재생해요', next === 'silent' ? 'moon' : 'waves'); },
     'faq-toggle': (el) => { const i = +el.dataset.i; st.faqOpen = st.faqOpen === i ? -1 : i; render(); },
     'mgr-apply': () => toast('알지 매니저 신청은 준비 중입니다', 'info'),
-    'toggle-play': () => { if (EN && st.playing) EN.stop(); st.playing = !st.playing; st.genieState = st.playing ? 'idle' : 'sleep'; render(); toast(st.playing ? '재생을 이어가요' : '일시정지 · 스트릭은 오늘 자정까지 유지돼요', st.playing ? 'play' : 'pause'); },
+    'toggle-play': () => { st.playing = !st.playing; st.genieState = st.playing ? 'idle' : 'sleep'; if (st.playing) { nextPlayAt = Date.now() + 8000; st.loopPct = 0; playCurrent(); acquireWakeLock(); } else { if (EN) EN.stopAll(); releaseWakeLock(); } save(); render(); toast(st.playing ? (st.settings.muted ? '소리 없이 8초마다 전달해요' : '재생을 이어가요') : '일시정지 · 스트릭은 오늘 자정까지 유지돼요', st.playing ? 'play' : 'pause'); },
     'genie-tap': () => { st.genieMsg = (st.genieMsg + 1) % 5; cheerBurst(1400); },
     'rec-start': () => {
       if (!EN) { if (APP) { toast('이 기기에서는 녹음을 쓸 수 없어요', 'mic'); return; } simRecStart(); return; }
@@ -543,38 +601,62 @@
     if (was) toast('수면 타이머가 끝나 재생을 멈췄어요', 'moon');
   }
 
-  /* ---------- 재생 틱 (8초 루프 = 전달 1회) ---------- */
+  /* ---------- 재생 틱 (8초 루프 = 전달 1회) ----------
+     시각 기준(nextPlayAt)으로 계산해 setInterval 지연·백그라운드 스로틀에도 간격이 밀리지 않는다.
+     화면이 꺼지거나 앱이 백그라운드로 가면 WebView 타이머가 늦어질 수 있다 — 그 사이 횟수는
+     지어내지 않고, 돌아왔을 때 1회 재생·카운트 후 다음 8초를 다시 잡는다(정직한 카운트). */
   let lastRest = null;                                       // 직전 틱이 쉬는 시간이었는지 — 바뀔 때만 화면을 다시 그린다
+  let nextPlayAt = 0, wakeLock = null;
+  function acquireWakeLock() {
+    try {
+      if (navigator.wakeLock && !wakeLock && !document.hidden)
+        navigator.wakeLock.request('screen').then(w => { wakeLock = w; w.addEventListener('release', () => { wakeLock = null; }); }).catch(() => { });
+    } catch (e) { }
+  }
+  function releaseWakeLock() { try { if (wakeLock) wakeLock.release(); } catch (e) { } wakeLock = null; }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && st.playing) { acquireWakeLock(); if (nextPlayAt && Date.now() >= nextPlayAt) nextPlayAt = Date.now(); }
+  });
+  function deliverOnce() {
+    st.todayPlays++; st.totalPlays++;
+    if (st.todayPlays >= DAY_GOAL && st.streakDay !== st.day) {
+      st.streak = (st.streak || 0) + 1; st.bestStreak = Math.max(st.bestStreak || 0, st.streak); st.streakDay = st.day;
+      toast('오늘 ' + DAY_GOAL + '번 달성 · 연속 ' + st.streak + '일째예요', 'flame'); if (st.route === 'home') cheerBurst(1800);
+    }
+    if (st.lostStreak > 0 && st.todayPlays >= RESTORE_GOAL && st.challenge && st.challenge.restoreLeft > 0) {
+      st.streak = st.lostStreak + (st.streakDay === st.day ? 1 : 0); st.bestStreak = Math.max(st.bestStreak || 0, st.streak);
+      st.lostStreak = 0; st.challenge.restoreLeft--;
+      toast('복구권을 썼어요 · 연속 ' + st.streak + '일째로 이어가요', 'refresh'); if (st.route === 'home') cheerBurst(2200);
+    }
+    const w = st.wishes.find(x => x.id === st.currentWish); if (w) { w.today++; w.total++; w.week[6]++; }
+    playCurrent();
+    st.week.values[6]++;
+    const c = phone.querySelector('#countNum'); if (c) c.textContent = AT.fmt(st.todayPlays);
+    const cc = phone.querySelector('#cosmosCount'); if (cc) cc.textContent = AT.fmt(st.todayPlays);
+    save();
+  }
   setInterval(() => {
     if (rollover()) { save(); if (canRedraw()) render(); }   // 자정을 넘김
     if (st.sleepUntil && Date.now() >= st.sleepUntil) endSleep();
-    if (!st.playing || st.route === 'homeidle' || st.route === 'splash') return;
-    if (!playingWishes().length) return;                     // 켜진 소원이 하나도 없으면 셀 것이 없다
+    const statusEl = phone.querySelector('#silentStatus');
+    if (!st.playing || st.route === 'homeidle' || st.route === 'splash' || !playingWishes().length) {
+      if (statusEl) statusEl.textContent = st.playing ? '전달할 소원이 없어요 · 소원을 켜 주세요' : '일시정지 중 · 램프를 켜면 소리 없이 8초마다 전달해요';
+      return;
+    }
     const rest = !AT.inPlayWindow(st.wishes.find(x => x.id === st.currentWish));
     if (rest !== lastRest) { const was = lastRest; lastRest = rest; if (was !== null && canRedraw()) render(); }
-    if (rest) return;                                        // 07–23시 소원의 밤: 전달하지 않는다
-    st.loopPct += 1 / 8;
-    if (st.loopPct >= 1) {
-      st.loopPct = 0; st.todayPlays++; st.totalPlays++;
-      if (st.todayPlays >= DAY_GOAL && st.streakDay !== st.day) {          // 오늘 목표 달성 → 연속 기록 +1 (하루 한 번)
-        st.streak = (st.streak || 0) + 1; st.bestStreak = Math.max(st.bestStreak || 0, st.streak); st.streakDay = st.day;
-        toast('오늘 ' + DAY_GOAL + '번 달성 · 연속 ' + st.streak + '일째예요', 'flame'); if (st.route === 'home') cheerBurst(1800);
-      }
-      if (st.lostStreak > 0 && st.todayPlays >= RESTORE_GOAL && st.challenge && st.challenge.restoreLeft > 0) {   // 복구권: 끊긴 기록 + 오늘
-        st.streak = st.lostStreak + (st.streakDay === st.day ? 1 : 0); st.bestStreak = Math.max(st.bestStreak || 0, st.streak);
-        st.lostStreak = 0; st.challenge.restoreLeft--;
-        toast('복구권을 썼어요 · 연속 ' + st.streak + '일째로 이어가요', 'refresh'); if (st.route === 'home') cheerBurst(2200);
-      }
-      const w = st.wishes.find(x => x.id === st.currentWish); if (w) { w.today++; w.total++; w.week[6]++; }
-      playCurrent();
-      st.week.values[6]++;
-      const c = phone.querySelector('#countNum'); if (c) c.textContent = AT.fmt(st.todayPlays);
-      const cc = phone.querySelector('#cosmosCount'); if (cc) cc.textContent = AT.fmt(st.todayPlays);
-      save();
+    if (rest) { if (statusEl) statusEl.textContent = '쉬는 시간 · 아침에 다시 전달해요'; nextPlayAt = 0; return; }
+    const now = Date.now();
+    if (!nextPlayAt) nextPlayAt = now + 8000;
+    if (now >= nextPlayAt) {
+      deliverOnce();
+      nextPlayAt = now + 8000;                               // 늦게 깨어나도 1회만 세고 다음 간격을 새로 잡는다
     }
+    st.loopPct = Math.max(0, Math.min(1, 1 - (nextPlayAt - now) / 8000));
+    if (statusEl) statusEl.textContent = (st.settings.muted ? '소리 없이 재생 중' : '재생 중') + ' · 다음 전달까지 ' + Math.max(1, Math.ceil((nextPlayAt - now) / 1000)) + '초 · 오늘 ' + AT.fmt(st.todayPlays) + ' / ' + AT.fmt(st.goal || 10800) + '번';
     const lr = phone.querySelector('#loopRing'); if (lr) lr.setAttribute('stroke-dashoffset', (2 * Math.PI * 60 * (1 - st.loopPct)).toFixed(1));
     const wv = phone.querySelector('.card .wave:not(.wave--idle), .wave--cosmos'); if (wv) wv.querySelectorAll('i').forEach((i, k) => { if (k % 3 === Math.floor(st.loopPct * 8) % 3) i.style.height = (20 + Math.random() * 75) + '%'; });
-  }, 1000);
+  }, 250);
 
   /* ---------- 네이티브 셸 훅 (android-lite MainActivity, Capacitor backButton) ---------- */
   window.ATApp = {
@@ -583,11 +665,15 @@
     refresh: function () { if (canRedraw()) render(); },   // 서버 동기화(sync.js)가 새 값을 받은 뒤 다시 그린다
     handleBack: function () {
       if (phone.querySelector('.ov-hold')) return true;      // 부적을 태우는 중에는 뒤로가기를 받지 않는다
-      const ov = phone.querySelector('.sheet-backdrop, .ad'); if (ov) { ov.remove(); return true; }
+      const ov = phone.querySelector('.sheet-backdrop, .ad, .dosa-full-ov'); if (ov) { ov.remove(); return true; }
+      if (st.route === 'splash') return true;
       for (const f of X.back) { try { if (f(st)) return true; } catch (e) { /* 모듈 오류는 기본 뒤로가기로 */ } }
       if (st.history.length) { back(); return true; }
       if (st.route !== 'home' && st.onboarded) { st.route = 'home'; navDir = 'back'; render(); return true; }
-      // 홈에서 뒤로가기 = 앱 종료. 백그라운드 재생이 남지 않도록 소리를 먼저 끊는다.
+      if (!st.onboarded && st.history.length === 0) return true;
+      // 홈에서는 한 번에 나가지 않는다 — 2초 안에 한 번 더 눌러야 종료
+      if (Date.now() - (window.__atBackAt || 0) > 2000) { window.__atBackAt = Date.now(); toast('한 번 더 누르면 앱이 종료돼요', 'info'); return true; }
+      window.__atBackAt = 0;
       if (EN) { try { EN.stopAll(); EN.stopBgm(); } catch (e) { } }
       st.playing = false; save();
       const C = window.Capacitor;
