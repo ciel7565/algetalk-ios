@@ -5,7 +5,7 @@
    안드로이드 앱은 https 서버에만 연결된다 (http 는 혼합 콘텐츠로 막힘). */
 (function () {
   'use strict';
-  window.AT_VERSION = '0.14.13';
+  window.AT_VERSION = '0.16.0';
   /* 관리자 로그인: 스토어 빌드는 false (로그인 입구 자체가 없다). 테스트 빌드만 ALGETALK_ADMIN_LOGIN=1 로 빌드하면
      mobile/scripts/copy-web.mjs 가 true 로 바꾼다. 켜져 있어도 서버 관리자 계정(api admin/verify)으로만 열린다. */
   window.AT_ADMIN_LOGIN = false;
@@ -25,4 +25,7 @@
   if ('serviceWorker' in navigator && location.protocol === 'https:' && location.hostname !== 'app.algetalk.local' && /\/app\/(index\.html)?$/.test(location.pathname)) {
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { /* 지원 안 하면 그냥 온라인으로 */ }); });
   }
+  document.addEventListener('visibilitychange', function () {
+    document.documentElement.classList.toggle('at-hidden', document.hidden);
+  });
 })();
