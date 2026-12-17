@@ -844,6 +844,30 @@
     if (G === game) hud();
   }
 
+
+  /* 0.35.1 아이템 사용 후 3개 매치 잔류 버그 수정:
+     비삭제 아이템(목숨·시간·별·방패·왕관·피버 등)은 사용 후 그 칸에 캐릭터가 복원되는데,
+     복원된 캐릭터로 3개가 완성돼도 resolve가 다시 돌지 않아 안 터지고 점수도 안 올랐다.
+     아이템 큐를 비운 뒤 남은 매치가 있으면 터뜨리고, 그 과정에서 생긴 아이템까지 반복 처리한다. */
+  async function drainItemsAndMatches(game) {
+    for (let guard = 0; guard < 60 && G === game; guard++) {
+      await drainItemsAndMatches(game);
+      if (G !== game || !runs(game.g).length) break;
+      await resolve(game, null);
+    }
+  }
+
+
+  /* 오류가 나도 판이 멈추지 않게 복구: 빈 칸 채우고 화면 다시 그리고 남은 3·4개 이상 매치까지 터뜨린다 */
+  async function recoverBoard(game) {
+    try {
+      let hole = false; game.g.forEach(row => row.forEach(t => { if (!t) hole = true; }));
+      if (hole) { const born = settle(game.g, DIFFS[game.diff].kinds); seedItems(game, born); }
+      if (G === game) mount();
+      await drainItemsAndMatches(game);
+    } catch (e) { /* 복구 실패해도 busy는 호출부에서 풀린다 */ }
+  }
+
   /* 스테이지 목표 달성 → 화려한 클리어 축하 화면에서 멈춤. '다음 스테이지' 클릭시에만 넘어간다 */
   function showClear(game, pend) {
     const b = boardEl(); if (!b) return;
@@ -922,6 +946,7 @@
       return;
     }
     game.busy = true; clearMarks(); clearTimeout(game.hintT);
+    try {
     const ta = game.g[a[0]][a[1]], tb = game.g[b[0]][b[1]];
     swapCells(game.g, a, b);
     place(game.els.get(ta.id), b[0], b[1]); place(game.els.get(tb.id), a[0], a[1]);
@@ -936,7 +961,7 @@
       beam(b[0], b[1], 'row'); beam(b[0], b[1], 'col'); beam(b[0], b[1], 'bomb');
       await clearCells(game, cells, '💎 특수조합', '#FFD700');
       await resolve(game, null);
-      while (game.itemQ.length && G === game) await applyItem(game, game.itemQ.shift());
+      await drainItemsAndMatches(game);
       checkStage(game);
     } else if (!runs(game.g).length) {
       swapCells(game.g, a, b);
@@ -946,9 +971,10 @@
     } else {
       game.moves++;
       await resolve(game, [a, b]);
-      while (game.itemQ.length && G === game) await applyItem(game, game.itemQ.shift());
+      await drainItemsAndMatches(game);
       checkStage(game);
     }
+    } catch (err) { await recoverBoard(game); checkStage(game); }
     if (G !== game) return;
     game.busy = false;
     if (game.clearWait) return;   // 클리어 화면 — 다음 스테이지 클릭 대기 (타이머 정지)
@@ -967,8 +993,8 @@
     if (el) refreshTile(t); /* 아이템만 있던 칸에 캐릭터 복원 */
     try {
       await applyItem(game, got);
-      while (game.itemQ.length && G === game) await applyItem(game, game.itemQ.shift());
-    } catch (err) { /* 아이템 오류가 나도 판이 멈추지 않게 */ }
+      await drainItemsAndMatches(game);
+    } catch (err) { await recoverBoard(game); }
     if (G !== game) return;
     checkStage(game);
     game.busy = false; hud();
@@ -998,8 +1024,8 @@
       shake(true); sndBoom();
       await clearCells(game, cells, t.sp === 'bomb' ? '💥' : t.sp === 'row' ? '↔' : '↕', '#FFD700');
       await resolve(game, null);
-      while (game.itemQ.length && G === game) await applyItem(game, game.itemQ.shift());
-    } catch (err) { /* 오류가 나도 판이 멈추지 않게 */ }
+      await drainItemsAndMatches(game);
+    } catch (err) { await recoverBoard(game); }
     if (G !== game) return;
     checkStage(game);
     game.busy = false; hud();
@@ -1152,7 +1178,7 @@
             else for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < SIZE && cc >= 0 && cc < SIZE) area.push([rr, cc]); } });
           await clearCells(game, area, '🎆 라스트팡', '#FFD700');
           await resolve(game, null);
-          while (game.itemQ.length && G === game) await applyItem(game, game.itemQ.shift());
+          try { await drainItemsAndMatches(game); } catch (err) { await recoverBoard(game); }
           game.busy = false; if (G === game) finish();
         })();
         return;
