@@ -1,0 +1,4 @@
+알지톡 0.19.0 (code 74)
+- 영어 성씨 12,399개를 별도 데이터 파일 eng-surnames.js로 분리해 탑재
+- 작명 탭 영어 성씨 검색·선택, 영어 이름 2개 생성, 상장증서 연결 유지
+- targetSdk/compileSdk 36, minSdk 25
